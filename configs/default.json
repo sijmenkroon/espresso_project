@@ -44,6 +44,7 @@
     "RADIUS_OBJECT":2,
     "SPHERE_CENTER_X":5,
     "SPHERE_CENTER_Y":6,
+    "SPHERE_CENTER_Z":2.5,
     "AGRID": 1
   },
   "fluid": {

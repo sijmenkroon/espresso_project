@@ -5,7 +5,8 @@ import espressomd
 import espressomd.lb
 import espressomd.polymer
 import espressomd.io.writer.vtf 
-import espressomd.lbboundaries
+#import espressomd.lbboundaries
+import espressomd.constraints
 import espressomd.shapes
 import espressomd.observables
 import os
@@ -67,7 +68,7 @@ def lb_drag_forces(system, lb, gamma, ids):
     u = np.empty_like(pos)
     gi = lb.get_interpolated_velocity  # local ref for speed
     for n in range(ids.size):
-        u[n] = gi(pos[n])
+        u[n] = gi(pos = pos[n])
 
     # F_drag
     return -gamma * (vel - u)
@@ -437,7 +438,7 @@ def run_simulation(params):
     epsilon, sigma, cutoff, shift = phys["epsilon"], phys["sigma"], phys["cutoff"], phys["shift"]
     
     # fluid properties
-    VISC, DENS = fluid["VISC"], fluid["DENS"]
+    KINEMATIC_VISCOSITIY, DENS = fluid["VISC"], fluid["DENS"]
 
     # output and boundary
     DIRECTORY = out["DIRECTORY"]
@@ -460,10 +461,10 @@ def run_simulation(params):
 
     MA = (np.sqrt(3) * VELOCITY * LB_TIME_STEP) / AGRID
     logging.info(f"Running simulation: shear={int(SHEAR*1e4)}, n_polymers={N_POLYMERS}, n_monomers={N_MONOMERS}, a={a}, "\
-    f"gridsize={AGRID}, MD_timestep={TIME_STEP}, LB_timestep={LB_TIME_STEP}, viscosity={VISC}, seed={SEED}, velocity={VELOCITY}, Ma={MA}")
+    f"gridsize={AGRID}, MD_timestep={TIME_STEP}, LB_timestep={LB_TIME_STEP}, viscosity={KINEMATIC_VISCOSITIY}, seed={SEED}, velocity={VELOCITY}, Ma={MA}")
     logging.info(f"FENE parameters: k={k}, r_0={r_0}, dr_max={d_r_max}")
 
-    vals = lb_units_and_gammas(agrid=AGRID, tau=LB_TIME_STEP, nu_md=VISC)
+    vals = lb_units_and_gammas(agrid=AGRID, tau=LB_TIME_STEP, nu_md=KINEMATIC_VISCOSITIY)
     for val, v in vals.items():
         logging.info(f"{val}: {v}")
 
@@ -574,22 +575,26 @@ def run_simulation(params):
     
     # adding all LB stuff after the minimization of the energy (positions)
     # because this uses a different integrator
-    lbf = espressomd.lb.LBFluid(kT=0, seed=42, agrid=AGRID, dens=DENS, visc=VISC, tau=LB_TIME_STEP)
-    system.actors.add(lbf)
+    lbf = espressomd.lb.LBFluid(kT=0, seed=42, agrid=AGRID, density=DENS, kinematic_viscosity=KINEMATIC_VISCOSITIY, tau=LB_TIME_STEP) # optionally add gpu?  This decreases the accuracy of calculations compared to the CPU implementation, which uses double-precision floating point operations by default.
+                                                                                                                                      # In particular, due to rounding errors, the fluid density decreases over time when external forces, coupling to particles, or thermalization is used. The loss of density is on the order of 10**-12 per time step.
+    system.lb = lbf
     system.thermostat.set_lb(LB_fluid=lbf, gamma=GAMMA, seed=42)
 
     wall_shape_z_up_lb = espressomd.shapes.Wall(normal=[0, 0, 1], dist=AGRID)
     wall_shape_z_down_lb = espressomd.shapes.Wall(normal=[0, 0, -1], dist=-(BOX_Lz - AGRID))
 
     logging.info(f"Set LB setup with velocity = {VELOCITY}")
-    lb_boundary_up = system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=wall_shape_z_up_lb, velocity=[0, 0, 0]))
-    lb_boundary_down = system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=wall_shape_z_down_lb, velocity=[VELOCITY, 0, 0]))
+    #lb_boundary_up = system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=wall_shape_z_up_lb, velocity=[0, 0, 0]))
+    lbf.add_boundary_from_shape(shape=wall_shape_z_up_lb, velocity=[0, 0, 0])
+    #lb_boundary_down = system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=wall_shape_z_down_lb, velocity=[VELOCITY, 0, 0]))
+    lbf.add_boundary_from_shape(shape=wall_shape_z_down_lb, velocity=[0, 0, 0])
     
     if geo_sphere:
         # effecitvely placing the sphere at 
         # sphere = espressomd.shapes.Sphere(radius=radius_object + AGRID*0.5, center=[25, 25, radius_object + 0.5 * AGRID])
         sphere = espressomd.shapes.Sphere(radius=radius_object, center=[xc, yc, zc+0.5 * AGRID])
-        system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=sphere, velocity=[0, 0, 0]))
+        #system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=sphere, velocity=[0, 0, 0]))
+        lbf.add_boundary_from_shape(shape=sphere, velocity=[0, 0, 0])
 
     if N_POLYMERS > 0:
         # drag forces per monomer
@@ -618,7 +623,7 @@ def run_simulation(params):
                     bonds[qid].add(pid)
                     degree[qid] += 1
     
-    print(system.actors.active_actors)
+    #print(system.actors.active_actors)
     end_time_init = time.time()
     total_init_time = end_time_init - start_time_init
     logging.info(f"Total initialization time is {total_init_time}")

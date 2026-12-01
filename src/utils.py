@@ -28,7 +28,7 @@ def save_results(config, lbf, accumulator_forces, drag_forces, tensile_forces, t
     z = np.arange(0., BOX_Lz + step, step) # (N,)
     xx, yy, zz = np.meshgrid(x, y, z, indexing='ij')
     pos_grid = np.vstack([xx.ravel(), yy.ravel(), zz.ravel()]).T
-    velocities = np.array([lbf.get_interpolated_velocity(p) for p in pos_grid])
+    velocities = np.array([lbf.get_interpolated_velocity(pos = p) for p in pos_grid])
     velocities_reshaped = velocities.reshape(len(x), len(y), len(z), 3)
     vx_only = velocities_reshaped[..., 0]
     z_avg_vx = vx_only.mean(axis=(0, 1))
@@ -48,7 +48,7 @@ def save_results(config, lbf, accumulator_forces, drag_forces, tensile_forces, t
     yy2 = np.full_like(xx2, y_slice, dtype=float)           # (Nx, Nz)
 
     pos_plane = np.vstack([xx2.ravel(), yy2.ravel(), zz2.ravel()]).T  # (Nx*Nz, 3)
-    vel_plane = np.array([lbf.get_interpolated_velocity(p) for p in pos_plane])
+    vel_plane = np.array([lbf.get_interpolated_velocity(pos = p) for p in pos_plane])
 
     vel_plane_reshaped = vel_plane.reshape(len(x_fine), len(z_fine), 3)  # (Nx, Nz, 3)
     vx_plane = vel_plane_reshaped[..., 0]                                # (Nx, Nz)
@@ -104,7 +104,7 @@ def save_velocity_field(config, lbf):
     z = np.arange(0., BOX_Lz + step, step) # (N,)
     xx, yy, zz = np.meshgrid(x, y, z, indexing='ij')
     pos_grid = np.vstack([xx.ravel(), yy.ravel(), zz.ravel()]).T
-    velocities = np.array([lbf.get_interpolated_velocity(p) for p in pos_grid])
+    velocities = np.array([lbf.get_interpolated_velocity(pos = p) for p in pos_grid])
     velocities_reshaped = velocities.reshape(len(x), len(y), len(z), 3)
     vx_only = velocities_reshaped[..., 0]
     z_avg_vx = vx_only.mean(axis=(0, 1))
@@ -129,7 +129,7 @@ def save_velocity_field(config, lbf):
     yy2 = np.full_like(xx2, y_slice, dtype=float)           # (Nx, Nz)
 
     pos_plane = np.vstack([xx2.ravel(), yy2.ravel(), zz2.ravel()]).T  # (Nx*Nz, 3)
-    vel_plane = np.array([lbf.get_interpolated_velocity(p) for p in pos_plane])
+    vel_plane = np.array([lbf.get_interpolated_velocity(pos = p) for p in pos_plane])
 
     vel_plane_reshaped = vel_plane.reshape(len(x_fine), len(z_fine), 3)  # (Nx, Nz, 3)
     vx_plane = vel_plane_reshaped[..., 0]                                # (Nx, Nz)

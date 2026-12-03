@@ -587,7 +587,7 @@ def run_simulation(params):
     #lb_boundary_up = system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=wall_shape_z_up_lb, velocity=[0, 0, 0]))
     lbf.add_boundary_from_shape(shape=wall_shape_z_up_lb, velocity=[0, 0, 0])
     #lb_boundary_down = system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=wall_shape_z_down_lb, velocity=[VELOCITY, 0, 0]))
-    lbf.add_boundary_from_shape(shape=wall_shape_z_down_lb, velocity=[0, 0, 0])
+    lbf.add_boundary_from_shape(shape=wall_shape_z_down_lb, velocity=[VELOCITY, 0, 0])
     
     if geo_sphere:
         # effecitvely placing the sphere at 
@@ -595,6 +595,18 @@ def run_simulation(params):
         sphere = espressomd.shapes.Sphere(radius=radius_object, center=[xc, yc, zc+0.5 * AGRID])
         #system.lbboundaries.add(espressomd.lbboundaries.LBBoundary(shape=sphere, velocity=[0, 0, 0]))
         lbf.add_boundary_from_shape(shape=sphere, velocity=[0, 0, 0])
+
+    if save_VTK:
+        lb_vtk = espressomd.lb.VTKOutput(
+            identifier="lb_fluid",
+            observables=["velocity_vector"],   
+            delta_N=0,                         
+            base_folder=str(outdir))            # write only on explicit .write()
+        lbf.add_vtk_writer(vtk=lb_vtk)
+
+        # replacement for write_vtk_boundary: save the boundary mask as an array
+        np.savez_compressed(os.path.join(DIRECTORY, "lb_boundary_mask.npz"),
+                            is_boundary=np.copy(lbf[:, :, :].is_boundary))
 
     if N_POLYMERS > 0:
         # drag forces per monomer
@@ -636,8 +648,8 @@ def run_simulation(params):
         # Run to get velocity field only 
         print(f"Run with N_pol=0")
         for i in range(int(LOOPS)):
-            if i==1:
-                lbf.write_vtk_boundary(outdir + f"boundary_{i:05d}.vtk")
+            # if i==1:
+            #     lbf.write_vtk_boundary(outdir + f"boundary_{i:05d}.vtk")
 
             print(f"step {i + 1} of {int(LOOPS)}", end='\r', flush=True)
             #lbf.write_vtk_velocity(outdir + f"velocity_{i:05d}.vtk")
@@ -650,7 +662,7 @@ def run_simulation(params):
                 np.savez_compressed(os.path.join(DIRECTORY, "init_positions.npz"), positions=accumulator_positions.time_series())
                 print(f"Positions shape: {accumulator_positions.time_series().shape}")
 
-                lbf.write_vtk_boundary(outdir + f"boundary_{i:05d}.vtk")
+                # lbf.write_vtk_boundary(outdir + f"boundary_{i:05d}.vtk")
 
             print(f"step {i + 1} of {int(LOOPS)}", end='\r', flush=True)
             #lbf.write_vtk_velocity(outdir + f"velocity_{i:05d}.vtk")
@@ -752,6 +764,9 @@ def run_simulation(params):
 
                 #removed_pairs = remove_bonds(system, below_ids, fene=fene, bonds=bonds, degree=degree, type_dictionary=type_dictionary)
 
+
+    if save_VTK:
+        lb_vtk.write()
 
     end_time = time.time()
     print(f"Runtime simulation: {end_time - start_time:.2f} seconds")

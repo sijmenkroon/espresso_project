@@ -12,6 +12,7 @@ import espressomd.observables
 import os
 import time
 from collections import defaultdict
+from tqdm import trange
 
 logging.basicConfig(level=logging.INFO, stream=sys.stdout)
 
@@ -51,7 +52,7 @@ def lb_units_and_gammas(agrid, tau, nu_md, xi_md=None, trt=False):
         "tau_BGK_bulk": tau_bkg_bulk,
     }
 
-def lb_drag_forces(system, lb, gamma, ids):
+def lb_drag_forces(lb, gamma, pos, vel):
     """
     Compute F_drag = -gamma * (v_i - u(x_i)) for selected particles.
 
@@ -60,14 +61,11 @@ def lb_drag_forces(system, lb, gamma, ids):
     gamma : float (LB coupling constant)
     ids : list/array of particle ids
     """
-    ids = np.asarray(ids, dtype=int)
-    pos = espressomd.observables.ParticlePositions(ids=ids).calculate()   # Nx3 numpy
-    vel = espressomd.observables.ParticleVelocities(ids=ids).calculate()  # Nx3 numpy
 
     # interpolated fluid velocities
     u = np.empty_like(pos)
     gi = lb.get_interpolated_velocity  # local ref for speed
-    for n in range(ids.size):
+    for n in range(pos.shape[0]):
         u[n] = gi(pos = pos[n])
 
     # F_drag
@@ -539,6 +537,7 @@ def run_simulation(params):
         logging.info(f"Particle ids: {particle_ids}")
         forces = espressomd.observables.ParticleForces(ids=particle_ids)
         part_pos = espressomd.observables.ParticlePositions(ids=particle_ids)
+        part_vel = espressomd.observables.ParticleVelocities(ids=particle_ids)
         print()
 
         accumulator_forces = espressomd.accumulators.TimeSeries(obs=forces, delta_N=STEPS)
@@ -656,7 +655,7 @@ def run_simulation(params):
             system.integrator.run(STEPS)
 
     if save_VTK and N_POLYMERS > 0:
-        for i in range(int(LOOPS)):
+        for i in trange(int(LOOPS), desc="Simulation (VTK)"):
             
             if i==1:
                 np.savez_compressed(os.path.join(DIRECTORY, "init_positions.npz"), positions=accumulator_positions.time_series())
@@ -670,11 +669,14 @@ def run_simulation(params):
 
             system.integrator.run(STEPS)
 
-            drag_forces_per_particle = lb_drag_forces(system, lbf, GAMMA, particle_ids)
+            positions = part_pos.calculate()
+            velocities = part_vel.calculate()
+
+            drag_forces_per_particle = lb_drag_forces(lbf, GAMMA, positions, velocities)
             drag_forces_traj[i] = drag_forces_per_particle
 
             ###### compute tensile forces from the fene over extension ######
-            positions = espressomd.observables.ParticlePositions(ids=particle_ids).calculate()
+            #positions = espressomd.observables.ParticlePositions(ids=particle_ids).calculate()
             net_tensile_forces, vec_tensile_forces = compute_fene_tensile_forces(
             positions, N_POLYMERS, N_MONOMERS, k=k, r_0=r_0, d_r_max=d_r_max)
 
@@ -715,7 +717,7 @@ def run_simulation(params):
                 #removed_pairs = remove_bonds(system, below_ids, fene=fene, bonds=bonds, degree=degree, type_dictionary=type_dictionary)
 
     if not save_VTK and N_POLYMERS > 0:
-        for i in range(int(LOOPS)):
+        for i in trange(int(LOOPS), desc="Simulation (without VTK)"):
             if i==1:
                 np.savez_compressed(os.path.join(DIRECTORY, "init_positions.npz"), positions=accumulator_positions.time_series())
                 print(f"Positions shape: {accumulator_positions.time_series().shape}")
@@ -724,11 +726,14 @@ def run_simulation(params):
 
             system.integrator.run(STEPS)
 
-            drag_forces_per_particle = lb_drag_forces(system, lbf, GAMMA, particle_ids)
+            positions = part_pos.calculate()
+            velocities = part_vel.calculate()
+
+            drag_forces_per_particle = lb_drag_forces(lbf, GAMMA, positions, velocities)
             drag_forces_traj[i] = drag_forces_per_particle
 
             ###### compute tensile forces from the fene over extension ######
-            positions = espressomd.observables.ParticlePositions(ids=particle_ids).calculate()
+            #positions = espressomd.observables.ParticlePositions(ids=particle_ids).calculate()
             net_tensile_forces, vec_tensile_forces = compute_fene_tensile_forces(
             positions, N_POLYMERS, N_MONOMERS, k=k, r_0=r_0, d_r_max=d_r_max)
 

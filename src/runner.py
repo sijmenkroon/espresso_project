@@ -481,7 +481,7 @@ if __name__ == "__main__":
             LJ_strength = float(sys.argv[4])
             save_dir = str(sys.argv[5])
             config["physical"]["N_MONOMERS"] = 50
-            config["simulation"]["SAVE_VTK"] = False
+            config["simulation"]["SAVE_VTK"] = True
             config["simulation"]["SEED"] = 1
             config["simulation"]["TOTAL_TIME"] = 0.3
             config["output"]["DIRECTORY"] = f"./{save_dir}/LJ_{int(LJ_strength*1e2):05d}/gamma_{int(gamma*1e4):05d}/shear_{int(shear):05d}/"

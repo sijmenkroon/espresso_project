@@ -554,13 +554,13 @@ def run_simulation(params):
         logging.info(f"Energy minimization: {minimization_steps} steps")
 
         if save_VTK:
-            for i in range(minimization_steps):
+            for i in trange(minimization_steps, desc="Energy minimalisation"):
                 print(f"step {i + 1} of {minimization_steps}", end='\r', flush=True)
                 system.part.writevtk(outdir + f"particles_energy_minimization_{i:05d}.vtk")
                 system.integrator.run(STEPS)
 
         if not save_VTK:
-            for i in range(minimization_steps):
+            for i in trange(minimization_steps, desc="Energy minimalisation"):
                 print(f"step {i + 1} of {minimization_steps}", end='\r', flush=True)
                 system.integrator.run(STEPS)
 
@@ -574,7 +574,7 @@ def run_simulation(params):
     
     # adding all LB stuff after the minimization of the energy (positions)
     # because this uses a different integrator
-    lbf = espressomd.lb.LBFluid(kT=0, seed=42, agrid=AGRID, density=DENS, kinematic_viscosity=KINEMATIC_VISCOSITIY, tau=LB_TIME_STEP) # optionally add gpu?  This decreases the accuracy of calculations compared to the CPU implementation, which uses double-precision floating point operations by default.
+    lbf = espressomd.lb.LBFluid(kT=0, seed=42, agrid=AGRID, density=DENS, kinematic_viscosity=KINEMATIC_VISCOSITIY, tau=LB_TIME_STEP, gpu= True) # optionally add gpu?  This decreases the accuracy of calculations compared to the CPU implementation, which uses double-precision floating point operations by default.
                                                                                                                                       # In particular, due to rounding errors, the fluid density decreases over time when external forces, coupling to particles, or thermalization is used. The loss of density is on the order of 10**-12 per time step.
     system.lb = lbf
     system.thermostat.set_lb(LB_fluid=lbf, gamma=GAMMA, seed=42)

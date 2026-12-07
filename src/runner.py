@@ -308,13 +308,19 @@ def load_polymer_positions(start_positions, config, pos_dir=None):
     if N_MONOMERS==100:
         pos_dir = f"./configs/init_polymer_positions_multiple_runs_N100/run_{seed}"
         path_to_file = os.path.join(pos_dir, f"init_positions.npz")
+    if N_MONOMERS == 250:
+        pos_dir = f"./configs/init_polymer_positions_multiple_runs_N250/run_{seed}"
+        path_to_file = os.path.join(pos_dir, "init_positions.npz")
 
     print(f"Read out position file: {path_to_file}")
     data = np.load(path_to_file)
     init_positions = data["positions"]      # (1, N_MONOMERS, 3)
 
     # normalize polymer to origin
-    origin = init_positions[0, 0]
+    origin = init_positions[0, 0].copy()
+    if not config["geometry"]["SPHERE"] and not config["simulation"]["TETHERED"]:
+        # Keep the energy-minimized z-coordinates so free polymers aren't pulled into the z=0.5 wall
+        origin[2] = start_positions[0, 2]
     shifted = init_positions - origin       # (1, N_MONOMERS, 3)
 
     N_POLYMERS = start_positions.shape[0]
